@@ -1,0 +1,23 @@
+[
+  {
+    "id": "9226ae9a2de0521f",
+    "uid": "d90017b0a91fe98fe9434e744b5f3458",
+    "name": "wheat",
+    "quantity": 100,
+    "createdAt": "2026-02-25T12:47:52.822Z"
+  },
+  {
+    "id": "2b3d0bc035c363fd",
+    "uid": "d90017b0a91fe98fe9434e744b5f3458",
+    "name": "rice",
+    "quantity": 200,
+    "createdAt": "2026-02-25T12:59:48.673Z"
+  },
+  {
+    "id": "1a3a78475e7726f0",
+    "uid": "3c3ea244a1e45d2d8c5c23fd9c7706e3",
+    "name": "wheat",
+    "quantity": 1000,
+    "createdAt": "2026-03-28T16:46:06.106Z"
+  }
+]

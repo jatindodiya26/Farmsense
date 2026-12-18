@@ -1,0 +1,30 @@
+// firestore.rules
+// ─────────────────────────────────────────────────────────────────────────────
+// Firestore Security Rules for FarmSense
+//
+// SETUP: Paste these rules in Firebase Console →
+//        Firestore Database → Rules → Edit rules → Publish
+// ─────────────────────────────────────────────────────────────────────────────
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Users collection ─────────────────────────────────────────────────────
+    // Each farmer can only read/write their own profile
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // ── Produce listings (under artifacts path) ───────────────────────────────
+    // Each farmer can only read/write their own produce listings
+    match /artifacts/{appId}/users/{userId}/produce-listings/{listingId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // ── Block all other access ────────────────────────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

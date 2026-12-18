@@ -1,0 +1,42 @@
+[
+  {
+    "uid": "c06447f62d7ef56d227dc6263deaea8e",
+    "email": "rajputjatin9754@gmail.com",
+    "firstName": "jatin",
+    "lastName": "dodiya",
+    "state": "Madhya Pradesh",
+    "hash": "aab610d9936a575939ebe2b858c84160dfa4b62d7b18b1bd00d2f3db713803bc",
+    "salt": "1447038062b03a98bdbad7f9a77fbf35",
+    "createdAt": "2026-03-30T17:19:00.198Z"
+  },
+  {
+    "uid": "297010a25a993038fb7e581c50a05b9b",
+    "email": "silentkiller14557@gmail.com",
+    "firstName": "Jatin",
+    "lastName": "Dodiya",
+    "state": "Madhya Pradesh",
+    "hash": "d9d3a6ccedd814f0d7d40de6444299b903304151837048e8923376532a51b487",
+    "salt": "adec4453ae1936b7e050d1cbb3ae75f1",
+    "createdAt": "2026-09-09T15:43:27.256Z"
+  },
+  {
+    "uid": "b76933e39b2023e64ffb1f5c850ca2a4",
+    "email": "deepakrajpu@gmail.com",
+    "firstName": "Deepak",
+    "lastName": "Rajput",
+    "state": "mp",
+    "hash": "6a40c23ae514e599ddc7bc6d1cb82f6e4f6a8143f1d4fcdf8d23cb4249b46de4",
+    "salt": "712a4e77ca41a59ee8d7fafc6f9d196d",
+    "createdAt": "2026-09-20T15:15:32.706Z"
+  },
+  {
+    "uid": "14a20e7a1dbb3a555186d8c684ae2c83",
+    "email": "jatin@example.com",
+    "firstName": "Jatin",
+    "lastName": "Dodiya",
+    "state": "Madhya Pradesh",
+    "hash": "4b013782107387e24c5b273143edb49ef4f42f581f4128f9096d4fcf7bfbb608",
+    "salt": "86cb76b83061a74eb9e0f04688f87dd4",
+    "createdAt": "2026-12-18T02:08:01.855Z"
+  }
+]

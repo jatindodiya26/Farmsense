@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FarmSense: AI-Powered Crop Advisory</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="login.html">
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* ── Chart containers ── */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 300px;
+        }
+        @media (min-width: 768px) {
+            .chart-container { height: 380px; }
+        }
+        .donut-container {
+            position: relative;
+            width: 130px;
+            height: 130px;
+        }
+
+        /* ── Flow step tooltips ── */
+        .flow-step { position: relative; }
+        .flow-step:hover .flow-tooltip {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+        .flow-tooltip {
+            position: absolute;
+            bottom: calc(100% + 8px);
+            left: 50%;
+            transform: translateX(-50%) translateY(6px);
+            width: 220px;
+            background: #292524;
+            color: #fff;
+            font-size: 0.8rem;
+            border-radius: 8px;
+            padding: 10px 14px;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.25s, transform 0.25s, visibility 0.25s;
+            z-index: 20;
+            pointer-events: none;
+            white-space: normal;
+        }
+        /* small arrow on tooltip */
+        .flow-tooltip::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            border: 6px solid transparent;
+            border-top-color: #292524;
+        }
+
+        /* ── Flow arrows (horizontal only on md+) ── */
+        .flow-arrow-wrap {
+            display: none;
+            align-items: center;
+            color: #9ca3af;
+            font-size: 1.75rem;
+            line-height: 1;
+        }
+        @media (min-width: 768px) {
+            .flow-arrow-wrap { display: flex; }
+        }
+
+        /* ── Nav ── */
+        .nav-link {
+            transition: color 0.2s, border-bottom-color 0.2s;
+            border-bottom: 2px solid transparent;
+            padding-bottom: 2px;
+        }
+        .nav-link:hover { color: #166534; }
+        .nav-link.active {
+            color: #166534;
+            border-bottom-color: #166534;
+            font-weight: 600;
+        }
+
+        /* ── Mobile hamburger menu ── */
+        #mobile-menu {
+            display: none;
+        }
+        #mobile-menu.open {
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ── Prose output from AI ── */
+        .ai-output p { margin-bottom: 0.75rem; }
+        .ai-output ul { list-style: disc; padding-left: 1.25rem; margin-bottom: 0.75rem; }
+        .ai-output li { margin-bottom: 0.25rem; }
+        .ai-output strong { font-weight: 600; }
+
+        /* ── Task calendar cards ── */
+        .day-card {
+            background: #fff;
+            border-radius: 10px;
+            padding: 1rem;
+            border-left: 4px solid #16a34a;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+        }
+
+        /* ── Image preview ── */
+        #image-preview {
+            max-height: 200px;
+            object-fit: contain;
+            border-radius: 8px;
+            display: none;
+        }
+
+        /* ── Spinner ── */
+        .spinner {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            border: 3px solid rgba(22,101,52,0.2);
+            border-top-color: #166534;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            vertical-align: middle;
+            margin-right: 6px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-amber-50 text-stone-800">
+
+<!-- ══════════════════════ HEADER ══════════════════════ -->
+<header class="bg-white/90 backdrop-blur-md shadow-sm sticky top-0 z-50">
+    <nav class="container mx-auto px-4 sm:px-6 py-4 flex justify-between items-center">
+        <h1 class="text-2xl font-bold text-green-800 flex items-center gap-2">
+            🌿 FarmSense
+        </h1>
+
+        <!-- Desktop nav -->
+        <div class="hidden lg:flex space-x-6 text-sm font-medium text-stone-600">
+            <a href="#solution"       class="nav-link">Solution</a>
+            <a href="#how-it-works"   class="nav-link">How It Works</a>
+            <a href="#dashboard"      class="nav-link">Dashboard</a>
+            <a href="#advisory"       class="nav-link">AI Advisory</a>
+            <a href="#image-analysis" class="nav-link">Image Analysis</a>
+            <a href="#market-analysis"class="nav-link">Market</a>
+            <a href="#task-calendar"  class="nav-link">Tasks</a>
+            <a href="#impact"         class="nav-link">Impact</a>
+            <a href="#tech"           class="nav-link">Tech</a>
+        </div>
+
+        <!-- Hamburger button (mobile) -->
+        <!-- User avatar + logout -->
+        <div class="flex items-center gap-3">
+            <div id="user-avatar" class="hidden items-center gap-2">
+                <div id="avatar-pic" class="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center text-green-800 font-bold text-sm border-2 border-green-200 overflow-hidden"></div>
+                <span id="user-name" class="hidden sm:block text-sm font-medium text-stone-700 max-w-[120px] truncate"></span>
+                <button id="logout-btn" title="Sign out"
+                    class="text-stone-400 hover:text-red-500 transition-colors p-1 rounded-lg hover:bg-red-50"
+                    aria-label="Sign out">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" />
+                    </svg>
+                </button>
+            </div>
+            <button id="hamburger-btn" class="lg:hidden flex flex-col gap-1.5 p-2 rounded focus:outline-none" aria-label="Toggle menu">
+                <span class="block w-6 h-0.5 bg-stone-700 transition-all"></span>
+                <span class="block w-6 h-0.5 bg-stone-700 transition-all"></span>
+                <span class="block w-6 h-0.5 bg-stone-700 transition-all"></span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Mobile dropdown menu -->
+    <div id="mobile-menu" class="lg:hidden px-6 pb-4 gap-2 text-sm font-medium text-stone-600 border-t border-gray-100">
+        <a href="#solution"        class="block py-2 hover:text-green-800" onclick="closeMobileMenu()">Solution</a>
+        <a href="#how-it-works"    class="block py-2 hover:text-green-800" onclick="closeMobileMenu()">How It Works</a>
+        <a href="#dashboard"       class="block py-2 hover:text-green-800" onclick="closeMobileMenu()">Dashboard</a>
+        <a href="#advisory"        class="block py-2 hover:text-green-800" onclick="closeMobileMenu()">AI Advisory</a>
+        <a href="#image-analysis"  class="block py-2 hover:text-green-800" onclick="closeMobileMenu()">Image Analysis</a>
+        <a href="#market-analysis" class="block py-2 hover:text-green-800" onclick="closeMobileMenu()">Market Insights</a>
+        <a href="#task-calendar"   class="block py-2 hover:text-green-800" onclick="closeMobileMenu()">Task Calendar</a>
+        <a href="#impact"          class="block py-2 hover:text-green-800" onclick="closeMobileMenu()">Impact</a>
+        <a href="#tech"            class="block py-2 hover:text-green-800" onclick="closeMobileMenu()">Technology</a>
+    </div>
+</header>
+
+<!-- ══════════════════════ MAIN ══════════════════════ -->
+<main class="container mx-auto px-4 sm:px-6 py-12 space-y-20">
+
+    <!-- SOLUTION -->
+    <section id="solution" class="text-center">
+        <h2 class="text-3xl sm:text-4xl font-bold text-green-900 mb-4">Enhancing Farmer Productivity with AI</h2>
+        <p class="max-w-3xl mx-auto text-lg text-stone-600 mb-12">
+            FarmSense is a smart, data-driven advisory system providing personalized, actionable recommendations to improve crop productivity. We bridge the gap between complex data and simple, effective farming decisions.
+        </p>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div class="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow">
+                <div class="text-4xl mb-4">🌱</div>
+                <h3 class="text-lg font-semibold mb-2">Personalized Advice</h3>
+                <p class="text-stone-600 text-sm">Tailored suggestions for sowing, irrigation, and fertilizer use based on real-time data.</p>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow">
+                <div class="text-4xl mb-4">🐛</div>
+                <h3 class="text-lg font-semibold mb-2">Pest & Disease Detection</h3>
+                <p class="text-stone-600 text-sm">AI/ML analysis helps in early identification and management of crop threats.</p>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow">
+                <div class="text-4xl mb-4">📊</div>
+                <h3 class="text-lg font-semibold mb-2">Data Integration</h3>
+                <p class="text-stone-600 text-sm">Connects with Soil Health Cards, AgriStack, and other government databases.</p>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow">
+                <div class="text-4xl mb-4">📱</div>
+                <h3 class="text-lg font-semibold mb-2">Accessible Interface</h3>
+                <p class="text-stone-600 text-sm">A user-friendly mobile app designed for farmers with limited digital literacy.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section id="how-it-works">
+        <h2 class="text-3xl font-bold text-center text-green-900 mb-4">From Data to Decision</h2>
+        <p class="max-w-3xl mx-auto text-center text-lg text-stone-600 mb-12">
+            Our platform transforms diverse data points into simple, actionable guidance for farmers. Hover over each step to learn more about our intelligent data-processing pipeline.
+        </p>
+        <!-- Flow steps: stack on mobile, row on md+ -->
+        <div class="flex flex-col md:flex-row justify-center items-center gap-6">
+
+            <div class="flow-step w-full max-w-xs">
+                <div class="bg-white p-6 rounded-xl shadow-md text-center h-44 flex flex-col justify-center items-center">
+                    <div class="text-4xl mb-2">📡</div>
+                    <h3 class="text-xl font-semibold">Data Gathering</h3>
+                </div>
+                <div class="flow-tooltip">We collect data from IoT sensors, satellite imagery, weather APIs, and direct farmer inputs.</div>
+            </div>
+
+            <div class="flow-arrow-wrap">→</div>
+
+            <div class="flow-step w-full max-w-xs">
+                <div class="bg-white p-6 rounded-xl shadow-md text-center h-44 flex flex-col justify-center items-center">
+                    <div class="text-4xl mb-2">🧠</div>
+                    <h3 class="text-xl font-semibold">AI/ML Processing</h3>
+                </div>
+                <div class="flow-tooltip">Our models analyze the data to find patterns, predict outcomes, and generate personalized recommendations.</div>
+            </div>
+
+            <div class="flow-arrow-wrap">→</div>
+
+            <div class="flow-step w-full max-w-xs">
+                <div class="bg-white p-6 rounded-xl shadow-md text-center h-44 flex flex-col justify-center items-center">
+                    <div class="text-4xl mb-2">💡</div>
+                    <h3 class="text-xl font-semibold">Actionable Insights</h3>
+                </div>
+                <div class="flow-tooltip">Simple, clear advice is sent directly to the farmer's mobile app in their local language.</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- DASHBOARD -->
+    <section id="dashboard" class="bg-white p-6 sm:p-8 rounded-2xl shadow-xl">
+        <h2 class="text-3xl font-bold text-center text-green-900 mb-4">Interactive Advisory Dashboard</h2>
+        <p class="max-w-3xl mx-auto text-center text-stone-600 mb-8">
+            Experience how FarmSense delivers personalized advice. Select a crop and advisory type below to see how our recommendations change based on real-time data simulations.
+        </p>
+
+        <!-- Controls -->
+        <div class="flex flex-col sm:flex-row gap-4 mb-8 justify-center">
+            <div class="w-full sm:w-56">
+                <label for="crop-select" class="block text-sm font-medium text-stone-700 mb-1">Select Crop</label>
+                <select id="crop-select" class="w-full pl-3 pr-8 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 text-sm shadow-sm">
+                    <option>Wheat</option>
+                    <option>Rice</option>
+                    <option>Cotton</option>
+                </select>
+            </div>
+            <div class="w-full sm:w-56">
+                <label for="advisory-select" class="block text-sm font-medium text-stone-700 mb-1">Select Advisory</label>
+                <select id="advisory-select" class="w-full pl-3 pr-8 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 text-sm shadow-sm">
+                    <option>Irrigation</option>
+                    <option>Fertilizer</option>
+                    <option>Pest Control</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Chart + recommendation side-by-side on lg -->
+        <div class="grid lg:grid-cols-3 gap-8 items-start">
+            <div class="lg:col-span-2">
+                <div class="chart-container">
+                    <canvas id="yieldChart"></canvas>
+                </div>
+                <div class="text-center mt-4">
+                    <button id="summary-btn" class="bg-stone-100 text-stone-700 px-4 py-2 rounded-lg hover:bg-stone-200 transition-colors text-sm">
+                        Summarize Data ✨
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-amber-50 border border-amber-200 p-6 rounded-xl flex flex-col gap-4">
+                <h3 class="text-lg font-semibold text-green-800">AI Recommendation ✨</h3>
+                <div id="recommendation-text" class="ai-output text-stone-700 text-sm min-h-[80px]">
+                    <p class="text-stone-400 italic">Select crop &amp; advisory, then click Generate.</p>
+                </div>
+                <div class="flex gap-2 mt-auto">
+                    <button id="generate-recommendation" class="flex-grow bg-green-700 text-white px-3 py-2 rounded-lg font-semibold hover:bg-green-800 transition-colors text-sm">
+                        Generate ✨
+                    </button>
+                    <button id="listen-btn" title="Listen"
+                        class="bg-green-700 text-white p-2 rounded-lg hover:bg-green-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        disabled>
+                        🔊
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- AI ADVISORY -->
+    <section id="advisory" class="bg-white p-6 sm:p-8 rounded-2xl shadow-xl">
+        <h2 class="text-3xl font-bold text-center text-green-900 mb-4">✨ AI Crop Advisory</h2>
+        <p class="max-w-3xl mx-auto text-center text-stone-600 mb-8">
+            Describe a problem you are facing with your crops, and our AI will provide expert advice.
+        </p>
+        <div class="flex flex-col gap-4 max-w-2xl mx-auto">
+            <textarea id="advisory-input" rows="4"
+                class="w-full p-4 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 resize-none text-sm"
+                placeholder="e.g., 'My wheat crop has yellowing leaves and brown spots. What should I do?'"></textarea>
+            <button id="generate-advisory"
+                class="bg-green-700 text-white px-6 py-3 rounded-xl font-semibold hover:bg-green-800 transition-colors">
+                Get Expert Advice ✨
+            </button>
+            <div id="advisory-loading" class="hidden text-center text-green-700 font-medium py-2">
+                <span class="spinner"></span> Generating advice…
+            </div>
+            <div id="advisory-output" class="ai-output p-4 bg-amber-50 border border-amber-200 rounded-xl text-stone-800 text-sm min-h-[40px]"></div>
+        </div>
+    </section>
+
+    <!-- IMAGE ANALYSIS -->
+    <section id="image-analysis" class="bg-white p-6 sm:p-8 rounded-2xl shadow-xl">
+        <h2 class="text-3xl font-bold text-center text-green-900 mb-4">✨ AI Crop Image Analysis</h2>
+        <p class="max-w-3xl mx-auto text-center text-stone-600 mb-8">
+            Upload a photo of your crop to get an instant diagnosis of pests or diseases.
+        </p>
+        <div class="flex flex-col gap-4 max-w-2xl mx-auto">
+
+            <!-- Drop zone -->
+            <label for="image-upload"
+                class="flex flex-col items-center justify-center p-8 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer hover:border-green-500 hover:bg-green-50 transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-10 h-10 text-gray-400 mb-2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                </svg>
+                <span class="text-stone-600 text-sm font-medium">Drag &amp; drop or click to upload</span>
+                <span class="text-stone-400 text-xs mt-1">PNG, JPG, WEBP supported</span>
+                <input id="image-upload" type="file" accept="image/*" class="hidden">
+            </label>
+
+            <!-- Image preview -->
+            <img id="image-preview" src="" alt="Crop preview" class="mx-auto">
+
+            <button id="analyze-image-btn"
+                class="bg-green-700 text-white px-6 py-3 rounded-xl font-semibold hover:bg-green-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                disabled>
+                Analyze Image ✨
+            </button>
+            <div id="image-loading" class="hidden text-center text-green-700 font-medium py-2">
+                <span class="spinner"></span> Analyzing image…
+            </div>
+            <div id="image-output" class="ai-output p-4 bg-amber-50 border border-amber-200 rounded-xl text-stone-800 text-sm hidden"></div>
+        </div>
+    </section>
+
+    <!-- MARKET ANALYSIS -->
+    <section id="market-analysis" class="bg-white p-6 sm:p-8 rounded-2xl shadow-xl">
+        <h2 class="text-3xl font-bold text-center text-green-900 mb-4">✨ AI Market Insights</h2>
+        <p class="max-w-3xl mx-auto text-center text-stone-600 mb-8">
+            Get up-to-date market information for your crop to help with selling and planning.
+        </p>
+        <div class="flex justify-center">
+            <button id="get-market-insights"
+                class="bg-green-700 text-white px-6 py-3 rounded-xl font-semibold hover:bg-green-800 transition-colors">
+                Get Market Insights for <span id="market-crop-name">Wheat</span> ✨
+            </button>
+        </div>
+        <div id="market-loading" class="hidden text-center text-green-700 font-medium py-4">
+            <span class="spinner"></span> Fetching market data…
+        </div>
+        <div id="market-output" class="ai-output p-4 bg-amber-50 border border-amber-200 rounded-xl text-stone-800 text-sm mt-4 min-h-[40px]"></div>
+    </section>
+
+    <!-- TASK CALENDAR -->
+    <section id="task-calendar" class="bg-white p-6 sm:p-8 rounded-2xl shadow-xl">
+        <h2 class="text-3xl font-bold text-center text-green-900 mb-4">✨ AI-Powered Task Calendar</h2>
+        <p class="max-w-3xl mx-auto text-center text-stone-600 mb-8">
+            Get a personalized 7-day task list to manage your farm efficiently.
+        </p>
+        <div class="flex justify-center mb-4">
+            <button id="generate-tasks"
+                class="bg-green-700 text-white px-6 py-3 rounded-xl font-semibold hover:bg-green-800 transition-colors">
+                Generate Tasks for <span id="task-crop-name">Wheat</span> ✨
+            </button>
+        </div>
+        <div id="tasks-loading" class="hidden text-center text-green-700 font-medium py-4">
+            <span class="spinner"></span> Generating your weekly plan…
+        </div>
+        <div id="tasks-output" class="mt-4"></div>
+    </section>
+
+    <!-- FIREBASE / PRODUCE LISTING -->
+    <section id="produce-section" class="bg-white p-6 sm:p-8 rounded-2xl shadow-xl">
+        <h2 class="text-3xl font-bold text-center text-green-900 mb-4">Farm Produce Listing</h2>
+        <p class="max-w-3xl mx-auto text-center text-stone-600 mb-8">
+            Add your produce and it will be saved in real-time.
+            Your unique user ID: <span id="userIdDisplay" class="font-mono bg-gray-100 px-2 py-0.5 rounded text-sm break-all">Loading…</span>
+            <span class="block text-xs text-stone-400 mt-1">Saved to your account — persists across sessions.</span>
+        </p>
+        <div class="flex flex-col sm:flex-row gap-3 max-w-2xl mx-auto mb-6">
+            <input type="text" id="produceName" placeholder="Produce Name"
+                class="flex-grow p-3 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500">
+            <input type="number" id="produceQuantity" placeholder="Quantity (kg)" min="0"
+                class="w-full sm:w-36 p-3 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500">
+            <button id="addProduceBtn"
+                class="bg-green-700 text-white px-5 py-3 rounded-xl font-semibold hover:bg-green-800 transition-colors text-sm whitespace-nowrap">
+                Add Produce
+            </button>
+        </div>
+        <div class="p-4 bg-amber-50 border border-amber-200 rounded-xl max-w-2xl mx-auto">
+            <h3 class="text-base font-semibold mb-3 text-green-800">My Listings</h3>
+            <ul id="produceListItems" class="space-y-2 text-sm">
+                <li class="text-stone-400 italic">No produce listed yet.</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- IMPACT -->
+    <section id="impact">
+        <h2 class="text-3xl font-bold text-center text-green-900 mb-4">Quantifiable Impact</h2>
+        <p class="max-w-3xl mx-auto text-center text-stone-600 mb-12">
+            Our solution drives significant economic and environmental benefits, empowering farmers and promoting sustainable agriculture.
+        </p>
+        <div class="grid lg:grid-cols-5 gap-8">
+            <!-- Impact bar chart -->
+            <div class="lg:col-span-3 bg-white p-6 rounded-2xl shadow-md">
+                <h3 class="text-xl font-semibold text-center mb-4">Projected Yield Increase</h3>
+                <div class="flex justify-center gap-3 mb-4">
+                    <button id="wheat-btn" class="impact-btn bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium">Wheat</button>
+                    <button id="rice-btn"  class="impact-btn bg-gray-200 text-stone-700 px-4 py-2 rounded-lg text-sm font-medium">Rice</button>
+                </div>
+                <div class="chart-container" style="height:260px;">
+                    <canvas id="impactChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Resource donuts + CTA -->
+            <div class="lg:col-span-2 flex flex-col gap-6">
+                <div class="bg-white p-6 rounded-2xl shadow-md">
+                    <h3 class="text-xl font-semibold text-center mb-4">Resource Savings</h3>
+                    <div class="flex justify-around items-center flex-wrap gap-4">
+                        <div class="text-center">
+                            <div class="donut-container mx-auto">
+                                <canvas id="waterDonut"></canvas>
+                            </div>
+                            <p class="mt-2 text-sm font-medium text-stone-600">Water Saved</p>
+                            <p class="text-green-700 font-bold text-lg">20%</p>
+                        </div>
+                        <div class="text-center">
+                            <div class="donut-container mx-auto">
+                                <canvas id="fertilizerDonut"></canvas>
+                            </div>
+                            <p class="mt-2 text-sm font-medium text-stone-600">Fertilizer Reduced</p>
+                            <p class="text-green-700 font-bold text-lg">15%</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-green-800 text-white p-6 rounded-2xl shadow-md flex-grow flex items-center">
+                    <div>
+                        <h3 class="text-xl font-semibold mb-2">Farmer Empowerment</h3>
+                        <p class="text-green-100 text-sm">Higher profits, reduced crop loss, and access to data-driven insights improve livelihoods and create a more resilient farming community.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- TECH -->
+    <section id="tech" class="text-center">
+        <h2 class="text-3xl font-bold text-green-900 mb-4">Our Technology Stack</h2>
+        <p class="max-w-3xl mx-auto text-stone-600 mb-12">
+            We use a modern, scalable, and robust technology stack to deliver a seamless and reliable experience.
+        </p>
+        <div class="flex flex-wrap justify-center items-center gap-6">
+            <div class="bg-white rounded-xl shadow-md p-5 w-32 hover:shadow-lg transition-shadow">
+                <p class="text-xl font-bold text-sky-500">Flutter</p>
+                <p class="text-xs text-stone-500 mt-1">Frontend</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-md p-5 w-32 hover:shadow-lg transition-shadow">
+                <p class="text-xl font-bold text-yellow-500">Python</p>
+                <p class="text-xs text-stone-500 mt-1">Backend</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-md p-5 w-32 hover:shadow-lg transition-shadow">
+                <p class="text-xl font-bold text-indigo-500">PostgreSQL</p>
+                <p class="text-xs text-stone-500 mt-1">Database</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-md p-5 w-32 hover:shadow-lg transition-shadow">
+                <p class="text-xl font-bold text-red-500">GCP</p>
+                <p class="text-xs text-stone-500 mt-1">Cloud</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-md p-5 w-32 hover:shadow-lg transition-shadow">
+                <p class="text-xl font-bold text-green-500">APIs</p>
+                <p class="text-xs text-stone-500 mt-1">Data Sources</p>
+            </div>
+        </div>
+    </section>
+
+</main>
+
+<footer class="bg-stone-800 text-white mt-20">
+    <div class="container mx-auto px-6 py-8 text-center">
+        <p class="font-semibold text-lg mb-1">FarmSense — Smart India Hackathon</p>
+        <p class="text-stone-400 text-sm">References: Ministry of Agriculture &amp; Farmers Welfare, ICAR</p>
+    </div>
+</footer>
+
+<!-- ══════════════════════ SCRIPTS ══════════════════════ -->
+<script>
+    const API            = '';   // same origin as the server
+    const FUNCTIONS_BASE = '';   // AI endpoints on same server
+
+    // ── Auth check — redirect if not logged in ───────────────
+    const token    = localStorage.getItem('fs_token');
+    const userJSON = localStorage.getItem('fs_user');
+
+    if (!token) { window.location.href = '/login.html'; }
+
+    let currentUser = null;
+    try { currentUser = userJSON ? JSON.parse(userJSON) : null; } catch {}
+
+    // Show user info in header immediately from cache
+    function renderUserHeader(user) {
+        const avatarWrap = document.getElementById('user-avatar');
+        const avatarPic  = document.getElementById('avatar-pic');
+        const userName   = document.getElementById('user-name');
+        if (!user || !avatarWrap) return;
+        avatarWrap.classList.remove('hidden');
+        avatarWrap.classList.add('flex');
+        const initials = (user.displayName || user.email || 'F')
+            .split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+        avatarPic.textContent = initials;
+        if (userName) userName.textContent = (user.firstName || user.displayName || '').split(' ')[0];
+        const userIdEl = document.getElementById('userIdDisplay');
+        if (userIdEl) userIdEl.textContent = user.uid || '—';
+    }
+    if (currentUser) renderUserHeader(currentUser);
+
+    // Verify token with server in background (refresh user data)
+    if (token) {
+        fetch('/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+            .then(async r => {
+                const text = await r.text();
+                if (!r.ok) {
+                    localStorage.removeItem('fs_token');
+                    localStorage.removeItem('fs_user');
+                    window.location.href = '/login.html';
+                    return null;
+                }
+                try { return text ? JSON.parse(text) : null; }
+                catch { return null; }
+            })
+            .then(data => {
+                if (!data) return;
+                currentUser = data.user;
+                localStorage.setItem('fs_user', JSON.stringify(currentUser));
+                renderUserHeader(currentUser);
+                loadProduce();
+            })
+            .catch(() => {}); // stay on page if network hiccup
+    }
+
+    // ── Logout ────────────────────────────────────────────────
+    document.getElementById('logout-btn')?.addEventListener('click', () => {
+        localStorage.removeItem('fs_token');
+        localStorage.removeItem('fs_user');
+        window.location.href = '/login.html';
+    });
+
+    // ── Produce listings (backend JSON file) ──────────────────
+    function loadProduce() {
+        fetch('/produce', { headers: { Authorization: `Bearer ${token}` } })
+            .then(r => r.json())
+            .then(data => renderProduce(data.produce || []))
+            .catch(() => renderProduce([]));
+    }
+
+    function renderProduce(items) {
+        const ul = document.getElementById('produceListItems');
+        ul.innerHTML = '';
+        if (!items.length) { ul.innerHTML = '<li class="text-stone-400 italic">No produce listed yet.</li>'; return; }
+        items.forEach(item => {
+            const li = document.createElement('li');
+            li.classList.add('flex','justify-between','items-center','bg-white','px-3','py-2','rounded-lg','shadow-sm');
+            li.innerHTML = `<span>${item.name} — <strong>${item.quantity} kg</strong></span>
+                <button class="delete-btn text-red-400 hover:text-red-600 transition-colors" data-id="${item.id}" title="Delete">✕</button>`;
+            ul.appendChild(li);
+        });
+    }
+
+    async function addProduce() {
+        const nameEl = document.getElementById('produceName');
+        const qtyEl  = document.getElementById('produceQuantity');
+        const name   = nameEl.value.trim();
+        const quantity = parseFloat(qtyEl.value);
+        if (!name || isNaN(quantity) || quantity < 0) { alert('Please enter a valid name and quantity.'); return; }
+        try {
+            const res = await fetch('/produce', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ name, quantity }),
+            });
+            if (res.ok) { nameEl.value = ''; qtyEl.value = ''; loadProduce(); }
+        } catch (e) { console.error(e); }
+    }
+
+    async function deleteProduce(id) {
+        try {
+            await fetch(`/produce/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+            loadProduce();
+        } catch (e) { console.error(e); }
+    }
+
+    document.getElementById('addProduceBtn').addEventListener('click', addProduce);
+    document.getElementById('produceListItems').addEventListener('click', e => {
+        const btn = e.target.closest('.delete-btn');
+        if (btn) deleteProduce(btn.dataset.id);
+    });
+
+    window.addEventListener('load', loadProduce);
+
+    // ── Mock data ─────────────────────────────────────────────
+    const mockData = {
+        Wheat:  {
+            Irrigation:    { chartLabel: "Soil Moisture (%)",        data: [60,62,65,63,68,70,69] },
+            Fertilizer:    { chartLabel: "Nitrogen Level (kg/ha)",   data: [35,32,30,28,25,22,20] },
+            "Pest Control":{ chartLabel: "Pest Activity Index",      data: [5,8,12,15,10,7,5] }
+        },
+        Rice:   {
+            Irrigation:    { chartLabel: "Water Level (cm)",         data: [5,5.5,6,5.8,5.5,5,5.2] },
+            Fertilizer:    { chartLabel: "Potassium Level (kg/ha)",  data: [50,52,55,53,51,50,54] },
+            "Pest Control":{ chartLabel: "Pest Activity Index",      data: [2,3,4,3,5,4,3] }
+        },
+        Cotton: {
+            Irrigation:    { chartLabel: "Soil Moisture (%)",        data: [40,38,35,32,30,28,25] },
+            Fertilizer:    { chartLabel: "Phosphorus Level (kg/ha)", data: [20,18,15,16,14,12,11] },
+            "Pest Control":{ chartLabel: "Pest Activity Index",      data: [10,12,15,20,25,22,18] }
+        }
+    };
+
+    // ── Render helpers ────────────────────────────────────────
+    function renderText(text, el) {
+        let html = text
+            .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+            .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+            .replace(/\*(.+?)\*/g,'<em>$1</em>')
+            .replace(/^#{1,3} (.+)$/gm,'<h4 class="font-semibold text-green-800 mt-3 mb-1">$1</h4>')
+            .replace(/^[-•\*] (.+)$/gm,'<li class="ml-4 list-disc">$1</li>')
+            .replace(/\n\n/g,'</p><p class="mt-2">')
+            .replace(/\n/g,'<br>');
+        el.innerHTML = '<p>' + html + '</p>';
+    }
+
+    async function apiFetch(endpoint, body, outputEl, loadingEl) {
+        if (outputEl) outputEl.innerHTML = '';
+        if (loadingEl) loadingEl.classList.remove('hidden');
+        try {
+            const res = await fetch(`${FUNCTIONS_BASE}${endpoint}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify(body)
+            });
+            // Safely parse JSON — guard against empty body
+            const text = await res.text();
+            let data = null;
+            try { data = text ? JSON.parse(text) : {}; }
+            catch { data = { error: `Invalid response from server (${res.status})`, raw: text.slice(0, 200) }; }
+
+            if (!res.ok) {
+                const msg = data?.detail || data?.error || `Server error ${res.status}`;
+                if (outputEl) outputEl.innerHTML = `<p class="text-red-500">⚠️ ${msg}</p>`;
+                return null;
+            }
+            return data;
+        } catch (err) {
+            console.error(`API error [${endpoint}]:`, err);
+            if (outputEl) outputEl.innerHTML = `<p class="text-red-500">⚠️ Cannot reach backend at <code>localhost:3000</code> — is the server running?</p>`;
+            return null;
+        } finally {
+            if (loadingEl) loadingEl.classList.add('hidden');
+        }
+    }
+
+    async function callGeminiAPI(prompt, outputEl, loadingEl) {
+        const data = await apiFetch('/generateContent',
+            { contents: [{ role: 'user', parts: [{ text: prompt }] }] },
+            outputEl, loadingEl
+        );
+        if (!data) return '';
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        if (outputEl && text) renderText(text, outputEl);
+        return text;
+    }
+
+    // ── Task calendar renderer ────────────────────────────────
+    function renderTaskCalendar(input, container) {
+        let days = Array.isArray(input) ? input : null;
+        if (!days) {
+            const clean = String(input).replace(/```json|```/g,'').trim();
+            try { days = JSON.parse(clean); } catch { days = null; }
+        }
+        if (!days || !days.length) {
+            container.innerHTML = `<p class="text-stone-600 text-sm p-4 bg-amber-50 rounded-xl">${input}</p>`;
+            return;
+        }
+        const grid = document.createElement('div');
+        grid.className = 'grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4';
+        days.forEach(day => {
+            const card = document.createElement('div');
+            card.className = 'day-card';
+            const taskList = Array.isArray(day.tasks)
+                ? day.tasks.map(t => `<li class="mt-1">${t}</li>`).join('')
+                : `<li>${day.tasks}</li>`;
+            card.innerHTML = `<h4 class="font-semibold text-green-800 mb-2 text-sm uppercase tracking-wide">Day ${day.day}</h4>
+                <ul class="text-sm text-stone-700 list-disc pl-4">${taskList}</ul>`;
+            grid.appendChild(card);
+        });
+        container.innerHTML = '';
+        container.appendChild(grid);
+    }
+
+    // ── Dashboard chart ───────────────────────────────────────
+    const cropSelect     = document.getElementById('crop-select');
+    const advisorySelect = document.getElementById('advisory-select');
+    const recText        = document.getElementById('recommendation-text');
+    const listenBtn      = document.getElementById('listen-btn');
+    const yieldCtx       = document.getElementById('yieldChart').getContext('2d');
+    let yieldChart;
+
+    function updateChart() {
+        const crop = cropSelect.value, advisory = advisorySelect.value;
+        const d = mockData[crop][advisory];
+        if (yieldChart) yieldChart.destroy();
+        yieldChart = new Chart(yieldCtx, {
+            type: 'line',
+            data: {
+                labels: ['Day 1','Day 2','Day 3','Day 4','Day 5','Day 6','Day 7'],
+                datasets: [{ label: d.chartLabel, data: d.data, borderColor:'#166534',
+                    backgroundColor:'rgba(22,101,52,0.08)', fill:true, tension:0.4, pointBackgroundColor:'#166534', pointRadius:4 }]
+            },
+            options: { responsive:true, maintainAspectRatio:false,
+                plugins:{ legend:{ labels:{ font:{ family:'Inter' } } } },
+                scales:{ y:{ beginAtZero:true } } }
+        });
+    }
+
+    cropSelect.addEventListener('change', () => {
+        document.getElementById('market-crop-name').textContent = cropSelect.value;
+        document.getElementById('task-crop-name').textContent   = cropSelect.value;
+        updateChart();
+    });
+    advisorySelect.addEventListener('change', updateChart);
+
+    document.getElementById('generate-recommendation').addEventListener('click', async () => {
+        const crop = cropSelect.value, advisory = advisorySelect.value;
+        const prompt = `You are an expert agricultural consultant. Based on this data for ${crop} crop and focusing on ${advisory}, provide a concise actionable recommendation. Use a friendly tone. Data: ${JSON.stringify(mockData[crop][advisory])}.`;
+        const text = await callGeminiAPI(prompt, recText, null);
+        listenBtn.disabled = !text;
+    });
+
+    listenBtn.addEventListener('click', () => {
+        const text = recText.textContent.trim();
+        if (!text || !window.speechSynthesis) return;
+        window.speechSynthesis.cancel();
+        const utt = new SpeechSynthesisUtterance(text);
+        utt.lang = 'en-IN';
+        window.speechSynthesis.speak(utt);
+    });
+
+    document.getElementById('summary-btn').addEventListener('click', () => {
+        const crop = cropSelect.value, advisory = advisorySelect.value;
+        callGeminiAPI(`Act as a data analyst. Summarize this 7-day ${crop} ${advisory} data in 2-3 sentences: ${JSON.stringify(mockData[crop][advisory].data)}.`, recText, null);
+    });
+
+    // ── Advisory ──────────────────────────────────────────────
+    document.getElementById('generate-advisory').addEventListener('click', async () => {
+        const userText = document.getElementById('advisory-input').value.trim();
+        const outputEl = document.getElementById('advisory-output');
+        const loadEl   = document.getElementById('advisory-loading');
+        if (!userText) return;
+        const data = await apiFetch('/advisory', { question: userText, crop: cropSelect.value }, outputEl, loadEl);
+        if (data?.advice) renderText(data.advice, outputEl);
+    });
+
+    // ── Image analysis ────────────────────────────────────────
+    const imageUpload = document.getElementById('image-upload');
+    const analyzeBtn  = document.getElementById('analyze-image-btn');
+    const imageOut    = document.getElementById('image-output');
+    const imageLoad   = document.getElementById('image-loading');
+    const preview     = document.getElementById('image-preview');
+
+    imageUpload.addEventListener('change', e => {
+        const file = e.target.files[0];
+        analyzeBtn.disabled = !file;
+        if (file) { preview.src = URL.createObjectURL(file); preview.style.display = 'block'; }
+        else { preview.style.display = 'none'; }
+    });
+
+    analyzeBtn.addEventListener('click', () => {
+        const file = imageUpload.files[0];
+        if (!file) return;
+        imageOut.classList.remove('hidden');
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+            const base64 = e.target.result.split(',')[1];
+            const data   = await apiFetch('/image/analyze', { image: base64, mimeType: file.type || 'image/jpeg' }, imageOut, imageLoad);
+            if (data?.diagnosis) renderText(data.diagnosis, imageOut);
+        };
+        reader.readAsDataURL(file);
+    });
+
+    // ── Market insights ───────────────────────────────────────
+    document.getElementById('get-market-insights').addEventListener('click', async () => {
+        const crop = cropSelect.value;
+        const outputEl = document.getElementById('market-output');
+        const loadEl   = document.getElementById('market-loading');
+        const data = await apiFetch('/market', { crop }, outputEl, loadEl);
+        if (data?.insights) renderText(data.insights, outputEl);
+    });
+
+    // ── Task calendar ─────────────────────────────────────────
+    document.getElementById('generate-tasks').addEventListener('click', async () => {
+        const crop     = cropSelect.value;
+        const tasksOut = document.getElementById('tasks-output');
+        const taskLoad = document.getElementById('tasks-loading');
+        tasksOut.innerHTML = '';
+        const data = await apiFetch('/tasks', { crop }, null, taskLoad);
+        if (!data) return;
+        if (data.tasks && Array.isArray(data.tasks)) renderTaskCalendar(data.tasks, tasksOut);
+        else if (data.raw) renderTaskCalendar(data.raw, tasksOut);
+    });
+
+    updateChart();
+
+    // ── Impact charts ─────────────────────────────────────────
+    const impactData = { Wheat:{ data:[4.5,5.8] }, Rice:{ data:[5.2,6.5] } };
+    const impactCtx  = document.getElementById('impactChart').getContext('2d');
+    let impactChart  = new Chart(impactCtx, {
+        type:'bar',
+        data:{ labels:['Without FarmSense','With FarmSense'],
+            datasets:[{ label:'Yield (t/ha)', data:impactData.Wheat.data, backgroundColor:['#d1d5db','#16a34a'], borderRadius:6 }] },
+        options:{ responsive:true, maintainAspectRatio:false,
+            plugins:{ legend:{ display:false } },
+            scales:{ y:{ beginAtZero:true, title:{ display:true, text:'Tons per Hectare' } } } }
+    });
+
+    document.querySelectorAll('.impact-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.impact-btn').forEach(b => { b.classList.remove('bg-green-600','text-white'); b.classList.add('bg-gray-200','text-stone-700'); });
+            btn.classList.add('bg-green-600','text-white'); btn.classList.remove('bg-gray-200','text-stone-700');
+            const crop = btn.id === 'wheat-btn' ? 'Wheat' : 'Rice';
+            impactChart.data.datasets[0].data = impactData[crop].data;
+            impactChart.update();
+        });
+    });
+
+    new Chart(document.getElementById('waterDonut').getContext('2d'), {
+        type:'doughnut', data:{ labels:['Used','Saved'], datasets:[{ data:[80,20], backgroundColor:['#93c5fd','#34d399'], borderWidth:0 }] },
+        options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } } }
+    });
+    new Chart(document.getElementById('fertilizerDonut').getContext('2d'), {
+        type:'doughnut', data:{ labels:['Used','Saved'], datasets:[{ data:[85,15], backgroundColor:['#fde68a','#a78bfa'], borderWidth:0 }] },
+        options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } } }
+    });
+
+    // ── Scroll-spy ────────────────────────────────────────────
+    const navLinks = document.querySelectorAll('.nav-link');
+    const sections = document.querySelectorAll('section[id]');
+    window.addEventListener('scroll', () => {
+        let current = '';
+        sections.forEach(s => { if (pageYOffset >= s.offsetTop - 120) current = s.id; });
+        navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === `#${current}`));
+    }, { passive:true });
+</script>
+
+<!-- Hamburger -->
+<script>
+    const hamburgerBtn = document.getElementById('hamburger-btn');
+    const mobileMenu   = document.getElementById('mobile-menu');
+    hamburgerBtn.addEventListener('click', () => mobileMenu.classList.toggle('open'));
+    function closeMobileMenu() { mobileMenu.classList.remove('open'); }
+</script>
+
+</body>
+</html>
