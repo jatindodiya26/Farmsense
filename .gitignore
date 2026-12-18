@@ -3,5 +3,5 @@ node_modules/
 dist/
 build/
 .next/
-.venv/
+myvenv/
 __pycache__/
